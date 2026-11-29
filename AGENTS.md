@@ -33,9 +33,7 @@ ask-gemini-mcp/
 ├── cmd/root.go              Cobra root, --config / --version
 ├── internal/
 │   ├── config/              TOML + env loader
-│   ├── transport/           holds stdin/stdout (framing is nlink-jp/mcp's)
-│   ├── mcpserver/           thin layer over nlink-jp/mcp's server.ToolServer (ADR-0001)
-│   ├── toolerr/             {Code, Message, Details}
+│   ├── toolerr/             the stable error codes; the type is mcptool.Error (ADR-0002)
 │   ├── vertexai/            google.golang.org/genai wrapper + backoff
 │   └── tools/               ask_gemini.go (MCP tool handler)
 ├── e2e/                     //go:build e2e: harness + lifecycle / error tests
@@ -59,20 +57,24 @@ ask-gemini-mcp/
   cancels the call's ctx, the Gemini request in flight stops, no retry
   follows, and the call gets no answer. Closing stdin is not a
   cancellation: at EOF every call that arrived is answered first.
-- **The MCP protocol is nlink-jp/mcp's** (ADR-0001, organization ADR-030
-  §6). Nothing outside the module handles `initialize` or
-  `server/discover`; the e2e harness opens the binary with the module's
-  `client`. An unknown tool is -32602 — the module's rule.
+- **The MCP protocol is nlink-jp/mcp's and the tool conventions are
+  nlink-jp/mcptool's** (ADR-0001, ADR-0002; organization ADR-030, ADR-031).
+  Nothing here handles `initialize` or `server/discover`, or decodes
+  arguments: each `Registration` adds its tool with `mcptool.Add`, and `run`
+  serves with `serve.Run`. Tests open the server through `tooltest`; the e2e
+  harness opens the binary with the module's `client`. An unknown tool is
+  -32602 — the module's rule. A `prompt` left out is `missing_argument`; an
+  empty one the handler's `invalid_arguments`, naming it.
 - **Each call is logged** (`tool call begin` / `ok` / `failed` with
-  latency) by `internal/mcpserver`'s `call`; keep it there when the layer
-  changes.
+  latency) by `tools`' `answered`, at the same levels as before the move to
+  mcptool (whose own `LogCalls` is Debug only); keep it there.
 - **Retryable errors only**: `isRetryable()` matches well-known transient
   failure substrings (429 / 5xx / connection / timeout). Auth and schema
   errors return immediately so the user sees the real cause.
 - **Every tool schema is closed** (`additionalProperties: false`, organization
   ADR-021 §10), and both halves of the contract are real: the schema stops a
-  mistyped argument at a validating client, the handler's
-  `DisallowUnknownFields` stops it at the server. `ask_gemini` already set the
+  mistyped argument at a validating client, mcptool's decoding stops it at
+  the server. `ask_gemini` already set the
   key; `TestEveryToolSchemaIsClosed` is what keeps it set and what covers the
   next tool.
 - **`tools.Registry` is the single registration list.** `cmd` registers from

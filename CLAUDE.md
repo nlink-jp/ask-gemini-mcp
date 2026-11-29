@@ -54,6 +54,7 @@ Settings load order: built-in defaults → TOML file → env vars.
 ## Key dependencies
 
 - `github.com/nlink-jp/mcp` — the MCP protocol, both eras (organization ADR-030; ADR-0001)
+- `github.com/nlink-jp/mcptool` — the tool conventions: argument decoding, errors, results, serving (organization ADR-031; ADR-0002)
 - `google.golang.org/genai` — Vertex AI Gemini SDK
 - `github.com/nlink-jp/nlk/backoff` — Vertex AI retry backoff
 - `github.com/spf13/cobra` — CLI framework
@@ -63,9 +64,7 @@ Settings load order: built-in defaults → TOML file → env vars.
 
 - `cmd/` — Cobra root command (flat, no subcommand), wires stdio server
 - `internal/config/` — TOML + env-var configuration
-- `internal/transport/` — holds stdin/stdout; framing is nlink-jp/mcp's
-- `internal/mcpserver/` — thin layer over nlink-jp/mcp's `server.ToolServer` (both MCP eras; ADR-0001)
-- `internal/toolerr/` — structured `{code, message, details}` errors
+- `internal/toolerr/` — the stable error codes; the type is `mcptool.Error` (ADR-0002)
 - `internal/vertexai/` — thin Gemini client (genai SDK + retry)
 - `internal/tools/` — MCP tool handlers (`ask_gemini.go`)
 - `e2e/` — `//go:build e2e` harness driving the binary over stdio
