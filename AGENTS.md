@@ -67,7 +67,8 @@ ask-gemini-mcp/
   empty one the handler's `invalid_arguments`, naming it.
 - **Each call is logged** (`tool call begin` / `ok` / `failed` with
   latency) by `tools`' `answered`, at the same levels as before the move to
-  mcptool (whose own `LogCalls` is Debug only); keep it there.
+  mcptool (whose own `LogCalls` is Debug only); keep it there. A call
+  mcptool refuses while decoding never reaches it and is not logged.
 - **Retryable errors only**: `isRetryable()` matches well-known transient
   failure substrings (429 / 5xx / connection / timeout). Auth and schema
   errors return immediately so the user sees the real cause.

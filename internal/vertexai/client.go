@@ -78,8 +78,9 @@ func (c *Client) Model() string {
 
 // Ask sends prompt to Gemini and returns the response text.
 //
-// Cancellation: the inbound ctx is the Cobra signal context, so
-// SIGINT/SIGTERM aborts any in-flight call. On top of that, the
+// Cancellation: the inbound ctx is the call's own, which ends when the
+// client cancels the call (notifications/cancelled) or when SIGINT/SIGTERM
+// stop the server (mcptool's serve.Run), so either aborts the call in flight. On top of that, the
 // per-call timeout from config (Model.RequestTimeout, default 180s)
 // is layered via context.WithTimeout so a single hung upstream call
 // can never block the MCP client forever.
