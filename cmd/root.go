@@ -11,16 +11,14 @@ import (
 	"io"
 	"log/slog"
 	"os"
-	"os/signal"
 	"strings"
-	"syscall"
 
+	"github.com/nlink-jp/mcptool"
+	"github.com/nlink-jp/mcptool/serve"
 	"github.com/spf13/cobra"
 
 	"github.com/nlink-jp/ask-gemini-mcp/internal/config"
-	"github.com/nlink-jp/ask-gemini-mcp/internal/mcpserver"
 	"github.com/nlink-jp/ask-gemini-mcp/internal/tools"
-	"github.com/nlink-jp/ask-gemini-mcp/internal/transport"
 	"github.com/nlink-jp/ask-gemini-mcp/internal/vertexai"
 )
 
@@ -89,10 +87,7 @@ func run(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	ctx, cancel := notifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	defer cancel()
-
-	asker, err := newAsker(ctx, cfg, logger)
+	asker, err := newAsker(context.Background(), cfg, logger)
 	if err != nil {
 		return err
 	}
@@ -103,19 +98,24 @@ func run(cmd *cobra.Command, args []string) error {
 		"model", cfg.Model.Name,
 		"request_timeout_s", cfg.Model.RequestTimeout)
 
-	srv := newServer(transport.NewStdioTransport(serveStdin, serveStdout), logger, asker)
-	// Serve returns nil for EOF and for a signal's cancellation.
-	return srv.Serve(ctx)
+	ms, err := newServer(logger, asker)
+	if err != nil {
+		return err
+	}
+	// serve.Run cancels the server's ctx on SIGINT and SIGTERM (a test stands
+	// in for the signal through serve.NotifyContext) and returns nil for EOF
+	// and for a signal's cancellation.
+	return serve.Run(context.Background(), ms, serve.Options{Stdin: serveStdin, Stdout: serveStdout})
 }
 
-// notifyContext is signal.NotifyContext, serveStdin and serveStdout the
-// process's streams, and newAsker the Gemini client's constructor; tests
-// stand in for them, so a test of the wiring needs no Google credentials.
+// serveStdin and serveStdout are the process's streams, and newAsker the
+// Gemini client's constructor; tests stand in for them (and for the signal,
+// through serve.NotifyContext), so a test of the wiring needs no Google
+// credentials.
 var (
-	notifyContext           = signal.NotifyContext
-	serveStdin    io.Reader = os.Stdin
-	serveStdout   io.Writer = os.Stdout
-	newAsker                = func(ctx context.Context, cfg *config.Config, logger *slog.Logger) (tools.Asker, error) {
+	serveStdin  io.Reader = os.Stdin
+	serveStdout io.Writer = os.Stdout
+	newAsker              = func(ctx context.Context, cfg *config.Config, logger *slog.Logger) (tools.Asker, error) {
 		client, err := vertexai.New(ctx, cfg.GCP.Project, cfg.GCP.Location, cfg.Model.Name, cfg.Model.RequestTimeout)
 		if err != nil {
 			return nil, err
@@ -128,10 +128,15 @@ var (
 // newServer builds the MCP server that run serves. It is the only place in
 // this package that constructs one, so a test that drives it sees what the
 // binary answers.
-func newServer(tr *transport.StdioTransport, logger *slog.Logger, asker tools.Asker) *mcpserver.Server {
-	srv := mcpserver.New("ask-gemini-mcp", serverVersion, tr, logger)
-	for _, r := range tools.Registry(asker) {
-		srv.RegisterTool(r.Tool, r.Handler)
+func newServer(logger *slog.Logger, asker tools.Asker) (*mcptool.Server, error) {
+	ms, err := mcptool.New(mcptool.Info{Name: "ask-gemini-mcp", Version: serverVersion}, mcptool.Options{Logger: logger})
+	if err != nil {
+		return nil, err
 	}
-	return srv
+	for _, r := range tools.Registry(asker) {
+		if err := r.Register(ms, logger); err != nil {
+			return nil, err
+		}
+	}
+	return ms, nil
 }

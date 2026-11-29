@@ -22,6 +22,12 @@ MCP の新旧両方の時代を話します。2026-07-28 版（`server/discover`
 要求を止めます。パイプで流し込んだ要求には、入力の終わりで終了する前にすべて
 答えます。（[ADR-0001](docs/ja/adr/0001-mcp-through-nlink-jp-mcp.ja.md)）
 
+失敗時は構造化エラー `{code, message, details}`（`isError: true`）を返します。
+コード: `invalid_arguments` / `missing_argument`（`details.argument` に引数の名前）/
+`upstream_error` / `upstream_timeout` / `internal_error`。引数は厳格に読みます。
+未知の名前・大文字小文字の違う名前・型の誤りは、無視せず断ります。
+（[ADR-0002](docs/ja/adr/0002-tool-conventions-through-mcptool.ja.md)）
+
 ## クイックスタート
 
 ```sh

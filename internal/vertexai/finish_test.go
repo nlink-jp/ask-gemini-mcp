@@ -6,6 +6,8 @@ import (
 
 	"google.golang.org/genai"
 
+	"github.com/nlink-jp/mcptool"
+
 	"github.com/nlink-jp/ask-gemini-mcp/internal/toolerr"
 )
 
@@ -44,10 +46,10 @@ func TestInspectFinishReason_SafetyBlocksAreClassified(t *testing.T) {
 			if err == nil {
 				t.Fatalf("expected error for %q", fr)
 			}
-			if !errors.Is(err, toolerr.New(toolerr.CodeUpstreamError, "")) {
+			if !errors.Is(err, mcptool.NewError(toolerr.CodeUpstreamError, "")) {
 				t.Fatalf("want CodeUpstreamError, got %v", err)
 			}
-			var te *toolerr.Error
+			var te *mcptool.Error
 			if !errors.As(err, &te) {
 				t.Fatalf("expected toolerr.Error, got %T", err)
 			}

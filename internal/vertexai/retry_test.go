@@ -5,6 +5,8 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/nlink-jp/mcptool"
+
 	"github.com/nlink-jp/ask-gemini-mcp/internal/toolerr"
 )
 
@@ -48,7 +50,7 @@ func TestIsRetryable_RejectsContextErrors(t *testing.T) {
 func TestClassifyError_TimeoutAndCancelMapToUpstreamTimeout(t *testing.T) {
 	for _, in := range []error{context.DeadlineExceeded, context.Canceled} {
 		got := classifyError(in)
-		if !errors.Is(got, toolerr.New(toolerr.CodeUpstreamTimeout, "")) {
+		if !errors.Is(got, mcptool.NewError(toolerr.CodeUpstreamTimeout, "")) {
 			t.Errorf("classifyError(%v) = %v, want CodeUpstreamTimeout", in, got)
 		}
 	}
@@ -56,7 +58,7 @@ func TestClassifyError_TimeoutAndCancelMapToUpstreamTimeout(t *testing.T) {
 
 func TestClassifyError_OthersMapToUpstreamError(t *testing.T) {
 	got := classifyError(errors.New("schema mismatch"))
-	if !errors.Is(got, toolerr.New(toolerr.CodeUpstreamError, "")) {
+	if !errors.Is(got, mcptool.NewError(toolerr.CodeUpstreamError, "")) {
 		t.Errorf("classifyError = %v, want CodeUpstreamError", got)
 	}
 }

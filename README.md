@@ -26,6 +26,13 @@ call stops the Gemini request in flight. Requests piped in are all answered
 before the server exits at end of input.
 ([ADR-0001](docs/en/adr/0001-mcp-through-nlink-jp-mcp.md))
 
+Failures return a structured `{code, message, details}` error with
+`isError: true`. Codes: `invalid_arguments` and `missing_argument` (naming the
+argument in `details.argument`), `upstream_error`, `upstream_timeout`,
+`internal_error`. Arguments are decoded strictly: an unknown name, a name in
+another case or a wrong type is refused, never ignored.
+([ADR-0002](docs/en/adr/0002-tool-conventions-through-mcptool.md))
+
 ## Quick start
 
 ```sh

@@ -19,6 +19,8 @@ import (
 	"github.com/nlink-jp/nlk/backoff"
 	"google.golang.org/genai"
 
+	"github.com/nlink-jp/mcptool"
+
 	"github.com/nlink-jp/ask-gemini-mcp/internal/toolerr"
 )
 
@@ -126,7 +128,7 @@ func (c *Client) Ask(ctx context.Context, prompt string) (string, error) {
 			}
 			text := extractText(resp)
 			if text == "" {
-				return "", toolerr.New(toolerr.CodeUpstreamError, "empty response from Gemini")
+				return "", mcptool.NewError(toolerr.CodeUpstreamError, "empty response from Gemini")
 			}
 			return text, nil
 		}
@@ -163,14 +165,14 @@ func classifyError(err error) error {
 		return nil
 	}
 	if errors.Is(err, context.DeadlineExceeded) {
-		return toolerr.New(toolerr.CodeUpstreamTimeout, "gemini call exceeded per-request timeout").
+		return mcptool.NewError(toolerr.CodeUpstreamTimeout, "gemini call exceeded per-request timeout").
 			WithDetails(map[string]any{"cause": err.Error()})
 	}
 	if errors.Is(err, context.Canceled) {
-		return toolerr.New(toolerr.CodeUpstreamTimeout, "gemini call cancelled").
+		return mcptool.NewError(toolerr.CodeUpstreamTimeout, "gemini call cancelled").
 			WithDetails(map[string]any{"cause": err.Error()})
 	}
-	return toolerr.New(toolerr.CodeUpstreamError, fmt.Sprintf("gemini generate: %v", err))
+	return mcptool.NewError(toolerr.CodeUpstreamError, fmt.Sprintf("gemini generate: %v", err))
 }
 
 // isRetryable classifies whether the error is worth retrying.
@@ -219,19 +221,19 @@ func inspectFinishReason(resp *genai.GenerateContentResponse) error {
 		genai.FinishReasonSPII,
 		genai.FinishReasonImageSafety,
 		genai.FinishReasonImageProhibitedContent:
-		return toolerr.New(toolerr.CodeUpstreamError, "gemini blocked the prompt or response").
+		return mcptool.NewError(toolerr.CodeUpstreamError, "gemini blocked the prompt or response").
 			WithDetails(map[string]any{
 				"finish_reason": string(fr),
 				"category":      "content_filter",
 			})
 	case genai.FinishReasonRecitation, genai.FinishReasonImageRecitation:
-		return toolerr.New(toolerr.CodeUpstreamError, "gemini blocked output for recitation").
+		return mcptool.NewError(toolerr.CodeUpstreamError, "gemini blocked output for recitation").
 			WithDetails(map[string]any{
 				"finish_reason": string(fr),
 				"category":      "recitation",
 			})
 	default:
-		return toolerr.New(toolerr.CodeUpstreamError, "gemini terminated with non-normal reason").
+		return mcptool.NewError(toolerr.CodeUpstreamError, "gemini terminated with non-normal reason").
 			WithDetails(map[string]any{
 				"finish_reason": string(fr),
 				"category":      "other",
