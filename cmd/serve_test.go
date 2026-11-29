@@ -1,12 +1,15 @@
 package cmd
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -128,3 +131,21 @@ func TestServeOpensWithTheModuleClient(t *testing.T) {
 type nopAsker struct{}
 
 func (nopAsker) Ask(context.Context, string) (string, error) { return "", nil }
+
+type brokenStdin struct{}
+
+func (brokenStdin) Read([]byte) (int, error) { return 0, errors.New("broken stdin") }
+
+// run's logger is the one mcptool writes to: a protocol warning lands in it.
+func TestTheServerLogsThroughRunsLogger(t *testing.T) {
+	var log bytes.Buffer
+	logger := slog.New(slog.NewTextHandler(&log, &slog.HandlerOptions{Level: slog.LevelWarn}))
+	ms, err := newServer(logger, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = serve.Run(context.Background(), ms, serve.Options{Stdin: brokenStdin{}, Stdout: io.Discard})
+	if !strings.Contains(log.String(), "reading stdin failed") {
+		t.Errorf("log = %q, want the protocol layer's warning", log.String())
+	}
+}

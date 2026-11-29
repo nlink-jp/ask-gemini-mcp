@@ -51,7 +51,7 @@ func TestInspectFinishReason_SafetyBlocksAreClassified(t *testing.T) {
 			}
 			var te *mcptool.Error
 			if !errors.As(err, &te) {
-				t.Fatalf("expected toolerr.Error, got %T", err)
+				t.Fatalf("expected *mcptool.Error, got %T", err)
 			}
 			if te.Details["category"] != wantCat {
 				t.Errorf("category = %v, want %s", te.Details["category"], wantCat)
